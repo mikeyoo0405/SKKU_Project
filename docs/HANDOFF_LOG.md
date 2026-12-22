@@ -1,5 +1,19 @@
 # 이전 작업 인계
 
+### 2026-11-23 (KST) · Antigravity · 문서 거버넌스 정비 및 2026-11-24 시연용 S1·S2·S3 구현
+
+- 단계·상태 — `living-docs-governance` 문서 11개 점검·오류 수정 완료 후, 사용자 합의로 [docs/TEAM_ADVANTAGES_PLAN.md](TEAM_ADVANTAGES_PLAN.md) 0절(**S1 장면 전환 경고 · S2 처리 시간 요약 · S3 검수 현황 요약**) 구현 및 Windows 로컬 자동 검증 완료. 기존 3.5단계 완료 상태·`uv.lock`·`annotation.json` 저장 형식은 변경하지 않았다. Ubuntu 실환경 HTTP 포함 159개 테스트·실제 PySceneDetect·브라우저 확인은 대기다.
+- 변경 — `feat/advance` 미커밋(`5320846` 기반). 코드: 신규 `emolabel-youtube/app/scene.py`(PySceneDetect `AdaptiveDetector` 지연 import·`scene.json` 캐시·5상태 경고), `app/run_summary.py`(S2 마지막 배치 wall time/단계 실행·캐시·별도 감정 추론 시간 및 S3 현재 검수 현황·중복 없는 활성 시간 집계), `test_scene.py`(6개)·`test_run_summary.py`(4개); 수정 `app/config.py`·`.env.example`(`EMOLABEL_SCENE_MODE=off|warn`), `tools/run_batch.py`(기존 완료 후보 ASR/VAD 재실행 없이 `scene.json` 보완 및 `last-batch-run.json` 저장), `app/review.py`·`app/review_api.py`·`app/main.py`(`scene_warning` 조회/수동 추가/경계 수정 재계산 및 `GET /api/review/summary`), `static/review.mjs`·`app.js`·`index.html`·`style.css`(장면 경고·컷 이동 버튼·요약 패널·`?v=demo-s123`), `test_review_api.py`(HTTP 7개)·`test_review_ui.mjs`(15개). 문서: `README.md`·`emolabel-youtube/README.md`·`PLAN.md`·`docs/HANDOFF_LOG.md`·`docs/TEAM_ADVANTAGES_PLAN.md`·`docs/WORKFLOW_GUIDE.md` 및 CRLF 3파일 LF 정규화.
+- 검증 — Windows Python 3.14 비HTTP 전체 **152/152 PASS (17.71s)**(`test_scene` 6·`test_run_summary` 4·`test_portability` 7 포함), Node **15/15 PASS (96.5ms)**, Python 46개 `py_compile`·JS 4개 `node --check`·문서 11개+변경 코드 전부 UTF-8/LF(`CRLF: 0`)·상대 링크 깨짐 0건·`git diff --check` 통과. HTTP 7개(`test_review_api.py`)는 Windows 샌드박스 `TestClient` 제약, 실영상 PySceneDetect·브라우저는 Ubuntu 실환경 미실행으로 대기. [시연 기능 재현 명령](TEAM_ADVANTAGES_PLAN.md#시연-기능-재현-명령) 참고.
+- 다음 작업 — `feat/advance` 변경분을 Ubuntu에 동기화하고 `uv pip install scenedetect` 후 전체 159개 Python 테스트 + Node 15개 + `EMOLABEL_SCENE_MODE=warn` 배치·브라우저(컷 이동·요약 패널·독립 모드·수동 추가/저장 보존)를 확인해 시연 영상을 준비한다.
+
+### 2026-11-23 (KST) · Codex · 사용자 완료 확인 및 세션 저장
+
+- 단계·상태 — 사용자 재확인에 따라 3.5단계는 구현 완료로 유지한다. HEAD와 원격 추적 브랜치가 `5320846`으로 일치함을 확인했다. 이전 대화의 구현 중 상태는 현재 상태로 사용하지 않는다.
+- 변경 — 이번에는 세션 스냅샷(`.claude/session-data/2026-11-23-phase35-complete-codex-session.tmp`) 및 PLAN 인계·이전 인계 보관만 갱신했다. 기존 미커밋 문서와 팀원 가이드를 보존했고 코드·커밋·푸시는 변경하지 않았다.
+- 검증 — Git 상태·최근 커밋·문서 diff 확인. Python 142개·Node 13개 PASS는 직전 기록이며 이번에 재실행하지 않았다. Ubuntu HTTP 포함 전체 검사와 브라우저 수동 추가/전사/저장/보존 확인은 남은 검증으로 구분했다.
+- 다음 작업 — Ubuntu 변경분 보존·브랜치 동기화 → Python 전체 148개/Node 검사 및 실제 브라우저 확인 → 4단계 팀원 프로그램 비교. 세션 파일의 Exact Next Step을 참고한다.
+
 ### 2026-11-23 (KST) · Antigravity · 3.5단계 완료 반영 및 세션 저장
 
 - 단계·상태 — 3.5단계(수동 구간 추가 + 배치 `asr.json` 초안·선택형 `대사 자동 전사` 버튼) 구현·ECC 4단계 점검(`click-path-audit`·`/fastapi-review`·`code-review`·`verification-loop`)·`feat/phase-3` 커밋 및 원격 푸시(`5320846` → `origin/feat/phase-3`) 완료 상태를 `PLAN.md`에 반영하고 세션 스냅샷을 저장했다. Ubuntu HTTP 6개 테스트와 실제 브라우저·Whisper 전사 확인은 실환경 대기 항목으로 유지한다.

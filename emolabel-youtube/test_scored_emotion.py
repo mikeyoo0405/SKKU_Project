@@ -128,6 +128,23 @@ class ScoredAdapterTests(unittest.TestCase):
         transformers.AutoTokenizer.from_pretrained.return_value.assert_called_once_with(
             self.request["transcript"], return_tensors="pt", truncation=True, max_length=512)
 
+    def test_text_cache_reuses_checkpoint_and_keeps_scores(self):
+        torch, transformers = MagicMock(), MagicMock()
+        model = MagicMock()
+        model.config.id2label = dict(enumerate(sorted(TEXT_CLASSES)))
+        model.return_value.logits.__getitem__.return_value.tolist.return_value = [0.0] * 8
+        loader = transformers.AutoModelForSequenceClassification.from_pretrained
+        loader.return_value = (model, {"missing_keys": []})
+        cache = {}
+        with patch.dict(sys.modules, torch=torch, transformers=transformers):
+            first = scored_emotion.run("text", self.root, self.request, cache)
+            second = scored_emotion.run("text", self.root, self.request, cache)
+            self.assertEqual(first["probabilities"], second["probabilities"])
+            self.assertEqual(second["timings_s"]["model_load"], 0)
+            loader.assert_called_once()
+            scored_emotion.run("text", self.root, self.request | {"version": "b" * 40}, cache)
+        self.assertEqual(loader.call_count, 2)
+
     def test_audio_consumes_native_softmax_without_second_softmax(self):
         wav = self.root / "speech.wav"
         wav.touch()
@@ -143,8 +160,13 @@ class ScoredAdapterTests(unittest.TestCase):
         array_scores.tolist.return_value = list(scores.values())
         model = funasr.AutoModel.return_value
         model.generate.return_value = [{"labels": list(scores), "scores": array_scores}]
+        cache = {}
         with patch.dict(sys.modules, soundfile=sf, torch=torch, numpy=np, funasr=funasr):
-            result = scored_emotion.run("audio", self.root, request)
+            result = scored_emotion.run("audio", self.root, request, cache)
+            second = scored_emotion.run("audio", self.root, request, cache)
+        self.assertEqual(result["probabilities"], second["probabilities"])
+        self.assertEqual(second["timings_s"]["model_load"], 0)
+        funasr.AutoModel.assert_called_once()
         self.assertEqual(result["probabilities"]["happy"], 0.8)
         self.assertEqual(result["model_revision"], "a" * 40)
         self.assertFalse(funasr.AutoModel.call_args.kwargs["trust_remote_code"])
@@ -227,6 +249,14 @@ class ScoredAdapterTests(unittest.TestCase):
         self.assertEqual(cli.returncode, 1)
         self.assertIn("Report already exists", cli.stderr)
         self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
+
+    def test_reply_for_rejects_duplicate_keys_and_handles_bad_serialization(self):
+        dup = b'{"input_kind":"text","input_kind":"text"}\n'
+        reply = json.loads(scored_emotion.reply_for("text", self.root, dup).decode("utf-8"))
+        self.assertEqual(reply["diagnostic"], {"stage": "input_validation", "code": "invalid_request"})
+        with patch.object(scored_emotion, "run", return_value={"bad": float("nan")}):
+            fallback = json.loads(scored_emotion.reply_for("text", self.root, b"{}").decode("utf-8"))
+        self.assertEqual(fallback["diagnostic"], {"stage": "runner", "code": "adapter_exception"})
 
 
 if __name__ == "__main__":

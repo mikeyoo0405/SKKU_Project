@@ -62,21 +62,27 @@ def _stop_tree(process):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             pass
-        process.kill()
+        try:
+            process.kill()
+        except OSError:
+            pass
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
+        except (ProcessLookupError, PermissionError, OSError):
             try:
                 process.kill()
-            except ProcessLookupError:
+            except OSError:
                 pass
-    process.wait()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def _run(command, request, timeout):
     with tempfile.TemporaryFile() as stdin:
-        stdin.write(json.dumps(request, ensure_ascii=False).encode("utf-8"))
+        stdin.write(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8"))
         stdin.seek(0)
         process = subprocess.Popen(
             command, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -139,7 +145,7 @@ def _normalize(reply, kind=None):
     return {"status": "ok", "label": label, "reason": None, "scores": scores, "diagnostic": None, **extra}
 
 
-def _classify_one(kind, inputs):
+def _classify_one(kind, inputs, runner=None):
     started = perf_counter()
     record = {"clip_id": inputs["clip_id"], "input_tag": inputs["input_tag"], "input_kind": kind,
               "model_id": None, "version": None, "settings": None, "label": None, "scores": None,
@@ -169,6 +175,12 @@ def _classify_one(kind, inputs):
                 record["reason"] = "missing_input"
                 record["diagnostic"] = _diagnostic("input_validation", "missing_input")
                 return record
+            try:
+                transcript.encode("utf-8")
+            except UnicodeEncodeError:
+                record["reason"] = "missing_input"
+                record["diagnostic"] = _diagnostic("input_validation", "invalid_request")
+                return record
             request["transcript"] = transcript
         else:
             wav = inputs.get("wav_path")
@@ -179,10 +191,23 @@ def _classify_one(kind, inputs):
                 return record
             request["wav_path"] = str(Path(wav).resolve())
         stage = "runner"
-        reply = _normalize(_run(command, request, spec["timeout_s"]), kind)
-        if "model_revision" in reply and reply["model_revision"] != spec["version"]:
-            raise ValueError("Model revision mismatch")
+        active_runner = _run if runner is None else runner
+        raw_reply = active_runner(command, request, spec["timeout_s"])
+        try:
+            reply = _normalize(raw_reply, kind)
+            if "model_revision" in reply and reply["model_revision"] != spec["version"]:
+                raise ValueError("Model revision mismatch")
+        except (ValueError, OverflowError, RecursionError, TypeError):
+            invalidate = getattr(runner, "invalidate", None)
+            if callable(invalidate):
+                invalidate(command)
+            raise
         record.update(reply)
+        timings = raw_reply.get("timings_s")
+        if (isinstance(timings, dict) and set(timings) == {"model_load", "inference"}
+                and all(type(v) in (int, float) and math.isfinite(v) and v >= 0
+                        for v in timings.values())):
+            record["timings_s"] = timings
     except subprocess.TimeoutExpired:
         record["reason"] = "timeout"
         record["diagnostic"] = _diagnostic("inference", "timeout")
@@ -202,10 +227,10 @@ def _classify_one(kind, inputs):
     return record
 
 
-def classify(inputs: dict) -> dict:
+def classify(inputs: dict, *, fusion_mode=None, runner=None) -> dict:
     """Run each modality sequentially. Neither a failed model nor fusion changes a review."""
-    text = _classify_one("text", inputs)
-    audio = _classify_one("audio", inputs)
+    text = _classify_one("text", inputs, runner) if runner is not None else _classify_one("text", inputs)
+    audio = _classify_one("audio", inputs, runner) if runner is not None else _classify_one("audio", inputs)
     both_ok = text["status"] == audio["status"] == "ok"
     disagreement = both_ok and text["label"] != audio["label"]
     label = text["label"] if both_ok and not disagreement else None
@@ -216,7 +241,7 @@ def classify(inputs: dict) -> dict:
                 "elapsed_s": round(text["elapsed_s"] + audio["elapsed_s"], 6)}
     if not both_ok:
         combined["reason"] = "missing_valid_prediction"
-    mode = os.getenv("EMOLABEL_EMOTION_FUSION", "agreement-v1").strip()
+    mode = fusion_mode if fusion_mode is not None else os.getenv("EMOLABEL_EMOTION_FUSION", "agreement-v1").strip()
     if mode == "mean-v1":
         combined.update(mean_fusion(text, audio))
     elif mode != "agreement-v1":

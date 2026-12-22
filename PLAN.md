@@ -1,7 +1,8 @@
 # EmoLabel 자동화 구축 계획 (Status)
 
 - 작성일 2026-11-21 (KST) · 문서 역할: **Status** (현황·합의 기준·열린 체크리스트·기각 목록·최신 인계 5건)
-- 현재 단계 · `feat/phase-3`의 **3단계(모델 연결·50:50 평균 결합·점수 비교 표)**와 **3.5단계(수동 구간 추가·전사 보조)** 구현·ECC 점검(`click-path-audit`·`/fastapi-review`·`code-review`·`verification-loop`)·로컬 검증(Windows 비HTTP Python 142개·Node 13개 PASS) 및 원격 커밋·푸시(`5320846` → `origin/feat/phase-3`) 완료. 현재 작업 브랜치는 `5320846`에서 분기한 `feat/advance`이며, 팀원용 사용 가이드([docs/WORKFLOW_GUIDE.md](docs/WORKFLOW_GUIDE.md))와 팀원 프로그램 장점 도입 제안안([docs/TEAM_ADVANTAGES_PLAN.md](docs/TEAM_ADVANTAGES_PLAN.md), 검토 대기·미착수)이 미커밋 상태로 추가되어 있다. 남은 실환경 확인은 WSL2 Ubuntu 동기화 후 HTTP 6개 테스트 포함 148개 실행과 실제 브라우저 수동 추가·전사·저장·재실행 보존 확인이며, 이어서 4단계(팀원 프로그램 비교)로 넘어간다.
+- 현재 분류기 작업 · `feat/clip-classifier` (`95fc6db` 기반, 미커밋), [분류기 상태·계획](docs/classifier/PLAN.md)과 [독립 실행 안내](CLASSIFIER_README.md) 참조. 기존 파이프라인 단계 기록은 아래에 보존한다.
+- 기존 파이프라인 단계 · `feat/phase-3`의 **3단계(모델 연결·50:50 평균 결합·점수 비교 표)**와 **3.5단계(수동 구간 추가·전사 보조)** 구현·ECC 점검(`click-path-audit`·`/fastapi-review`·`code-review`·`verification-loop`)·로컬 검증(Windows 비HTTP Python 142개·Node 13개 PASS) 및 원격 커밋·푸시(`5320846` → `origin/feat/phase-3`) 완료. 현재 작업 브랜치는 `5320846`에서 분기한 `feat/advance`이며, 팀원용 사용 가이드([docs/WORKFLOW_GUIDE.md](docs/WORKFLOW_GUIDE.md))와 팀원 프로그램 장점 도입 제안안([docs/TEAM_ADVANTAGES_PLAN.md](docs/TEAM_ADVANTAGES_PLAN.md), 검토 대기·미착수)이 미커밋 상태로 추가되어 있다. 남은 실환경 확인은 WSL2 Ubuntu 동기화 후 HTTP 6개 테스트 포함 148개 실행과 실제 브라우저 수동 추가·전사·저장·재실행 보존 확인이며, 이어서 4단계(팀원 프로그램 비교)로 넘어간다.
 - 관련 정본 문서 · 규칙 [AGENTS.md](AGENTS.md), 코드 지도 [README.md](README.md), 실행 안내 [emolabel-youtube/README.md](emolabel-youtube/README.md), 팀원 가이드 [docs/WORKFLOW_GUIDE.md](docs/WORKFLOW_GUIDE.md), 개선 제안안 [docs/TEAM_ADVANTAGES_PLAN.md](docs/TEAM_ADVANTAGES_PLAN.md), 라이선스·권한 안내 [docs/LICENSES_AND_RIGHTS.md](docs/LICENSES_AND_RIGHTS.md), 상세 이력 [docs/PILOT_LOG.md](docs/PILOT_LOG.md)·[docs/HANDOFF_LOG.md](docs/HANDOFF_LOG.md), [라벨링 가이드](emolabel-youtube/docs/ANNOTATION_GUIDE.md)
 
 ## 목표와 구현 원칙
@@ -211,6 +212,20 @@
 
 최신 항목을 맨 위에 기록한다. 최근 5건만 유지하고 이전 기록은 [docs/HANDOFF_LOG.md](docs/HANDOFF_LOG.md)로 이동한다.
 
+### 2026-12-22 (KST) · Antigravity · 독립 클립 분류기 ECC 점검·결함 수정·문서 정비 및 WSL2 실환경 검증
+
+- 단계·상태 — `feat/clip-classifier` 미커밋 변경분에 대해 `verification-loop`·`ai-regression-testing`·`living-docs-governance`·`python-reviewer` 점검·결함 수정·회귀 테스트 보강을 완료하고, WSL2 Ubuntu Python 3.12 실환경에서 테스트 및 실제 클립 3건 단건/상주 비교 검증까지 마쳤다. 커밋·푸시는 사용자 승인 대기다.
+- 변경 — `95fc6db` 기반 미커밋. `emolabel-youtube/tools/emotion_worker.py`(`_discard`/`close` 파이프 종료 `OSError` 보호·스레드 join 후 파이프 정리·비정상 종료 `nonzero_exit` 진단 정합성·`invalidate()` 추가), `emolabel-youtube/app/emotion.py`(`_stop_tree` wait 타임아웃·`_run` `allow_nan=False`·UTF-8 surrogate 입력 검증·비정상 출력/revision 불일치 시 워커 무효화), `emolabel-youtube/tools/scored_emotion.py`(`--serve` OS fd 1 격리·`reply_for` 중복 키 거부 및 직렬화 예외 안전 폴백·캐시 히트 시 `eval()`/RNG 초기화), `emolabel-youtube/tools/classify_clips.py`(실패 상태 화이트리스트 정리·`combined.elapsed_s` 보존·초단편 `audio_too_short` 구분·CSV `\t`/`\r`/`\n` 중화·dangling symlink/junction 및 surrogate 방어), 회귀 테스트 7건(`test_emotion_worker.py`, `test_classify_clips.py`, `test_scored_emotion.py`), [README.md](README.md)(분류기 문서 역할·모듈 점프 테이블 등록), [PLAN.md](PLAN.md)·[docs/HANDOFF_LOG.md](docs/HANDOFF_LOG.md)·[docs/classifier/PLAN.md](docs/classifier/PLAN.md) 갱신. 기존 수집·검수 코드와 다른 미추적 파일은 보존했으며 커밋·푸시하지 않았다.
+- 검증 — Windows Python 3.14 **186/186 PASS**(HTTP 7·신규 회귀 7 포함), Node **15/15 PASS**, `py_compile` 50개·UTF-8/LF(`CRLF: 0`)·상대 링크 깨짐 0건·`git diff --check` 통과. WSL2 Ubuntu(Python 3.12.15) 동기화 후 `test_portability` 7/7 PASS, `unittest discover` **186/186 PASS(1.232s)** (`test_run_summary.py` 동일 17B 덮어쓰기 기존 플레이키 수정 및 `emolabel-youtube/.gitignore` `*.m4v` 보완 반영). 실제 클립 **20건**(제공 전사 10건+Whisper 10건, `/tmp/emolabel-clip-bench-20/`): `check_emotion_connection` **VERIFIED**, `error: 0/20`, `review: 16/20 (80%)`, `ok: 4/20`, `gender.engine=audeering/wav2vec2-large-robust-24-ft-age-gender` 20/20 확인, 단건(`244.17s`, 평균 `12.15s`, 최대 RSS `6,329.1 MB`) vs 상주(`91.17s`, 평균 `4.40s`, 최대 RSS `6,302.2 MB`) **2.68배 단축**·확률 분포 **완전 일치(`mismatches=0, max_prob_diff=0.0`)** 확인.
+- 다음 작업 — 사용자 승인 후 `conventional-commit-review`를 거쳐 분류기 변경분만 선별 커밋·푸시(`.claude/`·`gan-harness/`·`final_report.md`·`upgrade.md` 제외).
+
+### 2026-12-22 (KST) · Codex · 독립 클립 분류기 구현
+
+- 단계·상태 — `feat/clip-classifier` 독립 성별·감정 분류 CLI 구현 및 Windows 자동 회귀 완료. 상세 기준과 진행 상태는 [docs/classifier/PLAN.md](docs/classifier/PLAN.md)를 정본으로 유지한다.
+- 변경 — `95fc6db` 기반 미커밋. 분류 CLI 및 감정 실행기의 선택형 모델 재사용, 자동 전사·평균 점수·JSON/CSV 저장, 관련 테스트와 [CLASSIFIER_README.md](CLASSIFIER_README.md)를 보강했다. 기존 수집·검수 및 다른 미추적 파일 보존.
+- 검증 — Windows Python 3.14.3 전체 179개 PASS(HTTP 7개 포함), Node 15개 PASS. WSL 접근 거부로 Python 3.12 및 실제 클립·가중치 추론과 실성능 비교는 미실행. 상세 재현 명령은 분류기 계획과 README 참조.
+- 다음 작업 — 기존 WSL 환경에서 실제 클립 분류와 단건/상주 비교 확인 후 사용자 승인에 따라 커밋·푸시한다.
+
 ### 2026-11-23 (KST) · Codex · RTF 계산 코드 리뷰 및 수정
 
 - 단계·상태 — 시연용 S2 RTF가 실제 발화 분석을 실행한 영상으로 계산되도록 검토·수정했다.
@@ -231,17 +246,3 @@
 - 변경 — `feat/advance` 미커밋. `app/scene.py`, `app/review.py`, `tools/run_batch.py`에서 분석 오류를 격리하고 이전 원본·설정의 장면 결과를 숨겼다. `app/run_summary.py`에서 부분 측정의 채택당 시간, 손상된 추론 메타데이터, 동시 기록 임시 파일을 처리했다. 웹 요약은 세션이 바뀌면 이전 응답을 무시한다. `test_run_summary.py`에 회귀 검사를 추가했다.
 - 검증 — Windows Python 3.14 비HTTP 154개, portability 7개(154개에 포함), Node UI/재생 15개 통과. HTTP 7개는 TestClient가 20초 내 응답하지 않아 중단했다. WSL 접근이 E_ACCESSDENIED이고 Windows에 PySceneDetect가 없어 실제 감지와 브라우저는 확인하지 못했다. [시연 기능 재현 명령](docs/TEAM_ADVANTAGES_PLAN.md#시연-기능-재현-명령) 참고.
 - 다음 작업 — Ubuntu에서 PySceneDetect를 설치하고 warn 모드로 실제 영상 1개의 장면 경고, 캐시 시간, 검수·저장 흐름을 확인한다.
-
-### 2026-11-23 (KST) · Antigravity · 문서 거버넌스 정비 및 2026-11-24 시연용 S1·S2·S3 구현
-
-- 단계·상태 — `living-docs-governance` 문서 11개 점검·오류 수정 완료 후, 사용자 합의로 [docs/TEAM_ADVANTAGES_PLAN.md](docs/TEAM_ADVANTAGES_PLAN.md) 0절(**S1 장면 전환 경고 · S2 처리 시간 요약 · S3 검수 현황 요약**) 구현 및 Windows 로컬 자동 검증 완료. 기존 3.5단계 완료 상태·`uv.lock`·`annotation.json` 저장 형식은 변경하지 않았다. Ubuntu 실환경 HTTP 포함 159개 테스트·실제 PySceneDetect·브라우저 확인은 대기다.
-- 변경 — `feat/advance` 미커밋(`5320846` 기반). 코드: 신규 `emolabel-youtube/app/scene.py`(PySceneDetect `AdaptiveDetector` 지연 import·`scene.json` 캐시·5상태 경고), `app/run_summary.py`(S2 마지막 배치 wall time/단계 실행·캐시·별도 감정 추론 시간 및 S3 현재 검수 현황·중복 없는 활성 시간 집계), `test_scene.py`(6개)·`test_run_summary.py`(4개); 수정 `app/config.py`·`.env.example`(`EMOLABEL_SCENE_MODE=off|warn`), `tools/run_batch.py`(기존 완료 후보 ASR/VAD 재실행 없이 `scene.json` 보완 및 `last-batch-run.json` 저장), `app/review.py`·`app/review_api.py`·`app/main.py`(`scene_warning` 조회/수동 추가/경계 수정 재계산 및 `GET /api/review/summary`), `static/review.mjs`·`app.js`·`index.html`·`style.css`(장면 경고·컷 이동 버튼·요약 패널·`?v=demo-s123`), `test_review_api.py`(HTTP 7개)·`test_review_ui.mjs`(15개). 문서: `README.md`·`emolabel-youtube/README.md`·`PLAN.md`·`docs/HANDOFF_LOG.md`·`docs/TEAM_ADVANTAGES_PLAN.md`·`docs/WORKFLOW_GUIDE.md` 및 CRLF 3파일 LF 정규화.
-- 검증 — Windows Python 3.14 비HTTP 전체 **152/152 PASS (17.71s)**(`test_scene` 6·`test_run_summary` 4·`test_portability` 7 포함), Node **15/15 PASS (96.5ms)**, Python 46개 `py_compile`·JS 4개 `node --check`·문서 11개+변경 코드 전부 UTF-8/LF(`CRLF: 0`)·상대 링크 깨짐 0건·`git diff --check` 통과. HTTP 7개(`test_review_api.py`)는 Windows 샌드박스 `TestClient` 제약, 실영상 PySceneDetect·브라우저는 Ubuntu 실환경 미실행으로 대기. [시연 기능 재현 명령](docs/TEAM_ADVANTAGES_PLAN.md#시연-기능-재현-명령) 참고.
-- 다음 작업 — `feat/advance` 변경분을 Ubuntu에 동기화하고 `uv pip install scenedetect` 후 전체 159개 Python 테스트 + Node 15개 + `EMOLABEL_SCENE_MODE=warn` 배치·브라우저(컷 이동·요약 패널·독립 모드·수동 추가/저장 보존)를 확인해 시연 영상을 준비한다.
-
-### 2026-11-23 (KST) · Codex · 사용자 완료 확인 및 세션 저장
-
-- 단계·상태 — 사용자 재확인에 따라 3.5단계는 구현 완료로 유지한다. HEAD와 원격 추적 브랜치가 `5320846`으로 일치함을 확인했다. 이전 대화의 구현 중 상태는 현재 상태로 사용하지 않는다.
-- 변경 — 이번에는 세션 스냅샷(`.claude/session-data/2026-11-23-phase35-complete-codex-session.tmp`) 및 PLAN 인계·이전 인계 보관만 갱신했다. 기존 미커밋 문서와 팀원 가이드를 보존했고 코드·커밋·푸시는 변경하지 않았다.
-- 검증 — Git 상태·최근 커밋·문서 diff 확인. Python 142개·Node 13개 PASS는 직전 기록이며 이번에 재실행하지 않았다. Ubuntu HTTP 포함 전체 검사와 브라우저 수동 추가/전사/저장/보존 확인은 남은 검증으로 구분했다.
-- 다음 작업 — Ubuntu 변경분 보존·브랜치 동기화 → Python 전체 148개/Node 검사 및 실제 브라우저 확인 → 4단계 팀원 프로그램 비교. 세션 파일의 Exact Next Step을 참고한다.

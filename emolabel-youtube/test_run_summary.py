@@ -160,7 +160,7 @@ class RunSummaryAndSceneIntegrationTests(unittest.TestCase):
             scene, "detect_cuts", return_value=([3.2], "0.6.5")
         ):
             run_batch.run_batch_videos([self.video_id], self.workspace)
-            self.source.write_bytes(b"replacement video")
+            self.source.write_bytes(b"replacement video bytes!")
             warning = review.list_candidates()[0]["scene_warning"]
             self.assertEqual(warning["reason"], "source_changed")
             self.assertEqual(warning["cuts_s"], [])
